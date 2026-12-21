@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fc5200">
+<title>Proyección 2027</title>
+<link rel="stylesheet" href="site.css?v=ead7335856">
+<script src="plotly.min.js?v=fc03e19a09"></script>
+<script src="site.js?v=03073f2188"></script>
+<style>
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:var(--panel);border-radius:12px;box-shadow:var(--shadow);padding:18px 18px 12px;min-width:0}
+.card.full{grid-column:1/-1}
+.card h2{margin:0 0 4px;font-size:18px;letter-spacing:-.3px}
+.how{color:var(--muted);font-size:13.5px;margin:0 0 10px}
+.chart{height:340px}
+.sim{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:var(--accent-soft);border-radius:10px;padding:12px 14px;margin:6px 0 14px}
+.sim b.big{font-size:26px;color:var(--accent);font-weight:900;font-variant-numeric:tabular-nums}
+.sim input{flex:1;min-width:180px;accent-color:var(--accent)}
+.fc{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.race{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);position:relative;overflow:hidden}
+.race::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--accent))}
+.race .ev{font-weight:800;font-size:15px}
+.race .when{color:var(--muted);font-size:12.5px}
+.race .tm{font-size:28px;font-weight:900;letter-spacing:-.8px;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.race .base{color:var(--muted);font-size:12.5px}
+.chg{display:inline-block;border-radius:999px;font-size:12px;font-weight:800;padding:1px 8px;margin-left:6px;vertical-align:4px}
+.chg.f{background:var(--green-soft);color:var(--good)}.chg.s{background:var(--red-soft);color:var(--bad)}.chg.e{background:var(--panel2);color:var(--muted)}
+.bar{height:8px;background:var(--panel2);border-radius:99px;margin:10px 0 4px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent2),var(--accent));width:0;transition:width 1s cubic-bezier(.2,.7,.2,1)}
+.mini{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.prio{font-size:11px;font-weight:900;border-radius:6px;padding:1px 6px;margin-left:6px;color:#fff;background:var(--muted)}
+.prio.A{background:var(--accent)}.prio.B{background:var(--bike)}
+/* tests */
+.tl{position:relative;margin:6px 0 0;padding-left:26px}
+.tl::before{content:"";position:absolute;left:9px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.ti{position:relative;margin:0 0 16px}
+.ti::before{content:"";position:absolute;left:-23px;top:4px;width:14px;height:14px;border-radius:50%;background:var(--panel);border:3px solid var(--c,var(--accent))}
+.ti.done::before{background:var(--c,var(--accent))}
+.ti.next{background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-left:-6px}
+.ti .d{font-size:12.5px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.ti .n{font-weight:800;font-size:15.5px}
+.ti .w{font-size:14px;margin-top:2px}
+.ti .c{color:var(--muted);font-size:13px}
+.res{display:inline-block;background:var(--good);color:#fff;border-radius:6px;padding:0 7px;font-weight:800;font-size:12.5px;margin-left:6px}
+footer{color:var(--muted);font-size:12.5px;margin-top:22px;text-align:center}
+@media (max-width:860px){.grid{grid-template-columns:1fr}.chart{height:280px}}
+</style>
+</head>
+<body>
+<div id="hero" class="hero"></div>
+<div class="wrap">
+  <div class="grid">
+    <div class="card full">
+      <h2>Tus tiempos, según cómo vas entrenando</h2>
+      <p class="how">Cada tarjeta parte del pronóstico del plan de temporada y se corrige con tu <b>forma proyectada</b> para esa fecha. Si cumples menos, la forma llega más baja y el tiempo sube; si haces un test, la carrera se recalcula desde tu marca real.</p>
+      <div class="sim"><div><div class="how" style="margin:0">Cumplimiento usado</div><b class="big" id="fv"></b></div>
+        <input type="range" id="f" min="50" max="110" step="5">
+        <div class="how" style="margin:0;max-width:420px" id="fnote"></div></div>
+      <div class="fc" id="fc"></div>
+    </div>
+    <div class="card full">
+      <h2>Forma física: plan vs real vs proyección</h2>
+      <p class="how"><b>Forma (CTL)</b> = media de tu carga de las últimas 6 semanas. Gris = lo que daría el plan al 100 %. Naranja = lo que llevas de verdad. Punteada = hacia dónde vas con el cumplimiento elegido arriba. Los rombos son la forma objetivo de cada competencia.</p>
+      <div class="chart" id="cF"></div>
+      <p class="how" id="nF"></p>
+    </div>
+    <div class="card full">
+      <h2>Tests del año: cuándo y para qué</h2>
+      <p class="how">Cada test cierra un bloque (al final de la semana de descarga, con las piernas frescas). Su resultado recalibra los ritmos de las sesiones y los pronósticos de arriba.</p>
+      <div class="tl" id="tl"></div>
+    </div>
+  </div>
+  <footer id="foot"></footer>
+</div>
+<script>
+const D={"generated": "2026-12-25T13:52", "nombre": "Santiago Hurtado", "equipo": "Selección Atlántico · Triatlón", "real": {"d": ["2025-11-11", "2025-11-12", "2025-11-13", "2025-11-14", "2025-11-15", "2025-11-16", "2025-11-17", "2025-11-18", "2025-11-19", "2025-11-20", "2025-11-21", "2025-11-22", "2025-11-23", "2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-11-29", "2025-11-30", "2025-12-01", "2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05", "2025-12-06", "2025-12-07", "2025-12-08", "2025-12-09", "2025-12-10", "2025-12-11", "2025-12-12", "2025-12-13", "2025-12-14", "2025-12-15", "2025-12-16", "2025-12-17", "2025-12-18", "2025-12-19", "2025-12-20", "2025-12-21", "2025-12-22", "2025-12-23", "2025-12-24", "2025-12-25", "2025-12-26", "2025-12-27", "2025-12-28", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-10", "2026-01-11", "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16", "2026-01-17", "2026-01-18", "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23", "2026-01-24", "2026-01-25", "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06", "2026-02-07", "2026-02-08", "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-12", "2026-02-13", "2026-02-14", "2026-02-15", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20", "2026-02-21", "2026-02-22", "2026-02-23", "2026-02-24", "2026-02-25", "2026-02-26", "2026-02-27", "2026-02-28", "2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-07", "2026-03-08", "2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13", "2026-03-14", "2026-03-15", "2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-21", "2026-03-22", "2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27", "2026-03-28", "2026-03-29", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06", "2026-04-07", "2026-04-08", "2026-04-09", "2026-04-10", "2026-04-11", "2026-04-12", "2026-04-13", "2026-04-14", "2026-04-15", "2026-04-16", "2026-04-17", "2026-04-18", "2026-04-19", "2026-04-20", "2026-04-21", "2026-04-22", "2026-04-23", "2026-04-24", "2026-04-25", "2026-04-26", "2026-04-27", "2026-04-28", "2026-04-29", "2026-04-30", "2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04", "2026-05-05", "2026-05-06", "2026-05-07", "2026-05-08", "2026-05-09", "2026-05-10", "2026-05-11", "2026-05-12", "2026-05-13", "2026-05-14", "2026-05-15", "2026-05-16", "2026-05-17", "2026-05-18", "2026-05-19", "2026-05-20", "2026-05-21", "2026-05-22", "2026-05-23", "2026-05-24", "2026-05-25", "2026-05-26", "2026-05-27", "2026-05-28", "2026-05-29", "2026-05-30", "2026-05-31", "2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05", "2026-06-06", "2026-06-07", "2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11", "2026-06-12", "2026-06-13", "2026-06-14", "2026-06-15", "2026-06-16", "2026-06-17", "2026-06-18", "2026-06-19", "2026-06-20", "2026-06-21", "2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26", "2026-06-27", "2026-06-28", "2026-06-29", "2026-06-30", "2026-07-01", "2026-07-02", "2026-07-03", "2026-07-04", "2026-07-05", "2026-07-06", "2026-07-07", "2026-07-08", "2026-07-09", "2026-07-10", "2026-07-11", "2026-07-12", "2026-07-13", "2026-07-14", "2026-07-15", "2026-07-16", "2026-07-17", "2026-07-18", "2026-07-19", "2026-07-20", "2026-07-21", "2026-07-22", "2026-07-23", "2026-07-24", "2026-07-25", "2026-07-26", "2026-07-27", "2026-07-28", "2026-07-29", "2026-07-30", "2026-07-31", "2026-08-01", "2026-08-02", "2026-08-03", "2026-08-04", "2026-08-05", "2026-08-06", "2026-08-07", "2026-08-08", "2026-08-09", "2026-08-10", "2026-08-11", "2026-08-12", "2026-08-13", "2026-08-14", "2026-08-15", "2026-08-16", "2026-08-17", "2026-08-18", "2026-08-19", "2026-08-20", "2026-08-21", "2026-08-22", "2026-08-23", "2026-08-24", "2026-08-25", "2026-08-26", "2026-08-27", "2026-08-28", "2026-08-29", "2026-08-30", "2026-08-31", "2026-09-01", "2026-09-02", "2026-09-03", "2026-09-04", "2026-09-05", "2026-09-06", "2026-09-07", "2026-09-08", "2026-09-09", "2026-09-10", "2026-09-11", "2026-09-12", "2026-09-13", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18", "2026-09-19", "2026-09-20", "2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24", "2026-09-25", "2026-09-26", "2026-09-27", "2026-09-28", "2026-09-29", "2026-09-30", "2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-09", "2026-10-10", "2026-10-11", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-24", "2026-10-25", "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07", "2026-11-08", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"], "ctl": [1.5, 2.8, 4.6, 6.2, 9.5, 9.2, 10.5, 11.8, 12.5, 13.1, 14.2, 17.9, 17.5, 18.2, 20.1, 21.3, 23.5, 24.6, 26.3, 25.6, 26.5, 28.8, 29.8, 31.1, 32.0, 35.9, 35.0, 34.2, 35.6, 36.4, 36.4, 37.9, 41.2, 40.2, 40.6, 41.4, 42.0, 43.3, 44.0, 46.7, 45.6, 44.5, 43.5, 44.0, 43.0, 43.4, 42.4, 41.4, 42.0, 43.6, 43.9, 42.9, 41.9, 40.9, 39.9, 39.0, 38.1, 37.2, 36.3, 35.4, 34.6, 33.8, 34.2, 35.7, 36.7, 37.4, 39.1, 39.2, 40.7, 40.7, 41.6, 42.3, 41.3, 40.3, 39.3, 38.4, 38.9, 39.9, 40.1, 41.1, 41.7, 45.8, 44.7, 44.7, 43.7, 45.5, 44.4, 43.3, 42.3, 41.3, 41.1, 42.2, 43.9, 42.9, 45.9, 46.0, 44.9, 43.8, 42.8, 43.7, 44.1, 44.6, 44.4, 47.0, 46.6, 46.6, 47.5, 47.7, 49.1, 48.6, 51.4, 50.2, 49.9, 50.7, 50.8, 52.3, 53.3, 52.1, 51.9, 51.3, 51.8, 50.6, 49.4, 52.1, 50.8, 50.2, 49.9, 50.8, 50.5, 52.3, 54.5, 54.9, 53.6, 53.2, 54.4, 54.3, 55.8, 59.2, 57.8, 57.2, 57.7, 57.3, 57.2, 57.8, 59.4, 59.4, 59.0, 59.6, 60.2, 60.0, 61.1, 60.8, 62.3, 61.9, 61.4, 62.4, 62.0, 64.3, 64.6, 65.5, 63.9, 63.1, 62.5, 61.8, 60.7, 61.5, 60.0, 59.5, 59.1, 59.3, 58.8, 58.7, 58.0, 57.3, 55.9, 55.8, 54.8, 54.0, 54.0, 52.8, 51.5, 50.9, 51.3, 52.1, 50.9, 52.0, 52.9, 51.6, 50.4, 49.2, 48.1, 47.0, 45.8, 44.8, 45.5, 44.5, 44.5, 44.8, 45.5, 44.4, 43.4, 44.3, 43.3, 43.5, 43.4, 43.6, 44.9, 45.0, 43.9, 42.9, 42.9, 43.9, 42.9, 41.9, 40.9, 40.0, 39.0, 38.9, 38.0, 38.1, 39.4, 40.7, 43.9, 43.8, 44.4, 43.4, 44.5, 46.2, 46.3, 45.3, 47.8, 48.7, 49.5, 50.7, 51.3, 50.6, 50.8, 49.6, 49.6, 50.0, 50.1, 50.8, 50.2, 49.0, 49.8, 50.6, 50.5, 50.0, 51.1, 50.4, 51.1, 49.9, 48.8, 47.6, 47.0, 45.9, 47.2, 46.1, 45.0, 44.6, 45.3, 46.6, 47.3, 47.5, 47.6, 46.5, 46.9, 47.7, 46.5, 45.6, 44.6, 43.5, 43.2, 42.2, 41.2, 40.9, 40.0, 39.2, 41.5, 40.5, 41.1, 41.5, 43.0, 42.0, 44.0, 42.9, 42.9, 42.6, 41.6, 41.6, 40.6, 40.1, 39.9, 39.0, 38.9, 39.3, 39.3, 38.3, 38.0, 41.7, 40.7, 39.8, 38.8, 38.5, 37.6, 37.9, 37.0, 36.1, 36.9, 36.9, 36.7, 35.8, 35.0, 34.2, 33.4, 33.4, 33.9, 33.1, 33.7, 32.9, 32.1, 31.4, 31.3, 32.0, 31.3, 30.5, 30.3, 30.5, 29.8, 29.1, 28.4, 27.8, 27.1, 26.7, 26.0, 28.5, 27.8, 28.3, 28.6, 29.6, 30.8, 30.1, 30.0, 30.1, 30.7, 31.0, 30.8, 31.3, 30.8, 30.1, 29.4, 28.7, 28.0, 27.3, 26.7, 26.1, 25.4, 25.9, 26.7, 26.7, 26.1, 25.5, 24.9, 24.3, 24.6, 25.1, 24.5, 23.9, 25.7, 26.1, 26.5, 25.9, 26.2, 25.6, 26.0, 26.7, 26.1, 25.5, 24.9, 24.3, 23.7, 23.1, 22.6, 22.1, 21.6, 22.1, 22.6, 23.4, 23.8, 23.2, 22.7, 22.2, 21.6, 22.1, 23.0, 22.5, 22.0, 21.4, 21.6, 21.1, 20.6, 21.2, 21.9, 21.4, 20.9, 20.4, 20.8, 21.9, 21.9, 21.4]}, "plan": {"d": ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31", "2027-02-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13", "2027-02-14", "2027-02-15", "2027-02-16", "2027-02-17", "2027-02-18", "2027-02-19", "2027-02-20", "2027-02-21", "2027-02-22", "2027-02-23", "2027-02-24", "2027-02-25", "2027-02-26", "2027-02-27", "2027-02-28", "2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05", "2027-03-06"], "ctl": [22.3, 23.2, 22.7, 22.8, 23.7, 24.6, 24.7, 24.1, 25.1, 26.6, 26.6, 27.6, 29.1, 30.3, 30.2, 31.1, 32.5, 32.5, 33.5, 34.6, 36.5, 37.4, 38.2, 40.1, 40.0, 41.0, 42.1, 43.4, 44.4, 45.2, 47.2, 47.1, 47.8, 48.9, 50.3, 51.2, 51.7, 53.8, 53.3, 53.6, 53.6, 54.1, 54.5, 53.3, 53.6, 53.8, 54.3, 55.2, 56.3, 56.9, 57.4, 58.9, 59.0, 59.3, 60.2, 61.1, 61.5, 61.9, 62.5, 62.4, 62.5, 62.6, 63.2, 63.4, 63.6, 64.2, 63.3, 63.1, 62.9, 61.8, 60.3, 58.9, 57.5, 56.2, 55.7, 55.6, 55.2, 54.3, 53.0]}, "proj": {"d": ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08", "2027-01-09", "2027-01-10", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14", "2027-01-15", "2027-01-16", "2027-01-17", "2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22", "2027-01-23", "2027-01-24", "2027-01-25", "2027-01-26", "2027-01-27", "2027-01-28", "2027-01-29", "2027-01-30", "2027-01-31", "2027-02-01", "2027-02-02", "2027-02-03", "2027-02-04", "2027-02-05", "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09", "2027-02-10", "2027-02-11", "2027-02-12", "2027-02-13", "2027-02-14", "2027-02-15", "2027-02-16", "2027-02-17", "2027-02-18", "2027-02-19", "2027-02-20", "2027-02-21", "2027-02-22", "2027-02-23", "2027-02-24", "2027-02-25", "2027-02-26", "2027-02-27", "2027-02-28", "2027-03-01", "2027-03-02", "2027-03-03", "2027-03-04", "2027-03-05", "2027-03-06"], "ctl": [21.8, 22.5, 22.4, 22.8, 23.5, 24.0, 23.8, 24.1, 24.8, 24.7, 25.1, 25.6, 26.6, 27.0, 27.3, 28.3, 28.1, 28.6, 29.1, 29.7, 30.2, 30.6, 31.6, 31.4, 31.8, 32.3, 33.0, 33.4, 33.6, 34.8, 34.4, 34.5, 34.4, 34.6, 34.8, 34.0, 34.1, 34.1, 34.3, 34.8, 35.3, 35.6, 35.9, 36.7, 36.7, 36.8, 37.2, 37.7, 37.9, 38.1, 38.4, 38.2, 38.3, 38.2, 38.6, 38.6, 38.7, 39.0, 38.4, 38.3, 38.1, 37.4, 36.6, 35.7, 34.9, 34.0, 33.7, 33.6, 33.4, 32.8, 32.0]}, "proj0": [20.9, 20.4, 19.9, 19.5, 19.0, 18.6, 18.1, 17.7, 17.3, 16.9, 16.5, 16.1, 15.7, 15.3, 15.0, 14.6, 14.3, 13.9, 13.6, 13.3, 13.0, 12.7, 12.4, 12.1, 11.8, 11.5, 11.3, 11.0, 10.7, 10.5, 10.2, 10.0, 9.8, 9.5, 9.3, 9.1, 8.9, 8.7, 8.5, 8.3, 8.1, 7.9, 7.7, 7.5, 7.3, 7.2, 7.0, 6.8, 6.7, 6.5, 6.4, 6.2, 6.1, 5.9, 5.8, 5.6, 5.5, 5.4, 5.3, 5.1, 5.0, 4.9, 4.8, 4.7, 4.6, 4.4, 4.3, 4.2, 4.1, 4.0, 3.9], "proj1": [22.5, 24.0, 24.1, 25.2, 26.7, 28.0, 27.9, 28.9, 30.3, 30.4, 31.4, 32.6, 34.5, 35.5, 36.4, 38.2, 38.2, 39.3, 40.4, 41.8, 42.8, 43.6, 45.7, 45.6, 46.3, 47.5, 48.8, 49.8, 50.4, 52.5, 52.0, 52.4, 52.4, 52.9, 53.4, 52.1, 52.5, 52.7, 53.2, 54.2, 55.3, 55.9, 56.4, 58.0, 58.1, 58.4, 59.3, 60.2, 60.7, 61.1, 61.7, 61.6, 61.7, 61.8, 62.5, 62.7, 62.9, 63.5, 62.7, 62.5, 62.2, 61.2, 59.7, 58.3, 57.0, 55.6, 55.1, 55.1, 54.7, 53.8, 52.5], "today": "2026-12-25", "K": 0.1, "cumplimiento": 58, "factor": 0.5781598492886685, "pronosticos": [{"id": "400", "evento": "400 m natación", "fecha": "2027-02-26", "comp": "Chequeo Palmira", "deporte": "swim", "rango": ["5:05", "5:20"], "ctl_obj": 60, "explica": "Mejor marca 4:59 (2023); vuelves a nadar el 4 de enero.", "base": ["5:05", "5:20"], "now": ["5:14", "5:29"], "delta": 9, "ctl": 36.6, "src": "plan", "why": []}, {"id": "3000", "evento": "3.000 m pista", "fecha": "2027-02-27", "comp": "Chequeo Palmira", "deporte": "run", "dist": 3000, "rango": ["9:40", "10:00"], "ctl_obj": 59, "explica": "Tu 5K de 17:19 en calle y calor ≈ 10:05; pista, bloque específico y taper restan 5–25\".", "base": ["9:40", "10:00"], "now": ["9:58", "10:18"], "delta": 18, "ctl": 35.7, "src": "plan", "why": []}, {"id": "palmira", "evento": "Sprint Palmira", "fecha": "2027-02-28", "comp": "Chequeo Palmira", "deporte": "tri", "rango": ["1:02:00", "1:06:00"], "ctl_obj": 58, "explica": "Nado 11:30–12:30 · bici 31–34' · 5K 17:20–18:00 · transiciones ~1:40.", "base": ["1:02:00", "1:06:00"], "now": ["1:03:55", "1:07:55"], "delta": 115, "ctl": 34.9, "src": "plan", "why": []}, {"id": "tolu1", "evento": "Sprint Tolú (pre juegos)", "fecha": "2027-03-06", "comp": "Pre juegos Tolú", "deporte": "tri", "rango": ["1:01:00", "1:05:00"], "ctl_obj": 53, "explica": "Más fresco que en Palmira; 5K 17:10–17:50 con calor.", "base": ["1:01:00", "1:05:00"], "now": ["1:02:53", "1:06:53"], "delta": 113, "ctl": 32.0, "src": "plan", "why": []}, {"id": "medellin", "evento": "Duatlón Medellín 5-20-2,5", "fecha": "2027-05-08", "comp": "Duatlón Medellín", "deporte": "tri", "rango": ["1:01:00", "1:05:00"], "ctl_obj": 60, "explica": "Si vas a tope; lo ideal es controlado (3 días antes de Montería).", "base": ["1:01:00", "1:05:00"], "now": ["1:02:20", "1:06:20"], "delta": 80, "ctl": null, "src": "cumplimiento", "why": []}, {"id": "1500", "evento": "1.500 m ASCUN", "fecha": "2027-05-12", "comp": "ASCUN Montería", "deporte": "run", "dist": 1500, "rango": ["4:15", "4:22"], "ctl_obj": 60, "explica": "2 meses de bloque de pista; Montería es caliente.", "base": ["4:15", "4:22"], "now": ["4:20", "4:27"], "delta": 5, "ctl": null, "src": "cumplimiento", "why": []}, {"id": "5000", "evento": "5.000 m ASCUN", "fecha": "2027-05-14", "comp": "ASCUN Montería", "deporte": "run", "dist": 5000, "rango": ["16:30", "16:55"], "ctl_obj": 60, "explica": "De 17:19 en calle a pista con preparación específica.", "base": ["16:30", "16:55"], "now": ["16:51", "17:16"], "delta": 21, "ctl": null, "src": "cumplimiento", "why": []}, {"id": "valledupar", "evento": "Duatlón Valledupar 5-20-5", "fecha": "2027-08-15", "comp": "Duatlón Valledupar", "deporte": "tri", "rango": ["1:08:00", "1:12:00"], "ctl_obj": 68, "explica": "5K 17:00–17:30 · bici 32–35' · 5K 17:45–18:30; calor fuerte.", "base": ["1:08:00", "1:12:00"], "now": ["1:09:29", "1:13:29"], "delta": 89, "ctl": null, "src": "cumplimiento", "why": []}, {"id": "5150", "evento": "Ironman 5150 Cartagena", "fecha": "2027-09-05", "comp": "Ironman 5150 Cartagena", "deporte": "tri", "rango": ["2:09:00", "2:16:00"], "ctl_obj": 75, "explica": "La mejora grande sale de no reventarte en la bici (≤ 175 ppm).", "base": ["2:09:00", "2:16:00"], "now": ["2:11:48", "2:18:48"], "delta": 168, "ctl": null, "src": "cumplimiento", "why": []}, {"id": "jn", "evento": "Juegos Nacionales sprint", "fecha": "2027-11-06", "comp": "Juegos Nacionales Tolú", "deporte": "tri", "rango": ["0:59:30", "1:03:00"], "ctl_obj": 72, "explica": "Pico del año; 5K 16:50–17:30 después de la bici.", "base": ["59:30", "1:03:00"], "now": ["1:00:48", "1:04:18"], "delta": 78, "ctl": null, "src": "cumplimiento", "why": []}], "tests": [{"fecha": "2027-01-02", "nombre": "Calibración de umbral bajo", "deporte": "run", "como": "5×5' en la banda 178–186 ppm", "por_que": "Ver a qué ritmo corres en tu banda de umbral bajo después de la vuelta. Con eso ajusto los ritmos de enero (hoy 4:20–4:30/km son una estimación)."}, {"fecha": "2027-01-07", "nombre": "Test 30' contra reloj en bici", "deporte": "bike", "como": "20' cal + 3×1' progresivo + 30' a tope en solitario (lap a los 10') + 15' afloje; banda de pecho, temprano, misma ruta plana", "por_que": "Fijar tu umbral de pulso en bici con un dato de entrenamiento (pulso medio de los últimos 20'): el 186 salió de una competencia y parece alto. Define las zonas de toda la fase de carga."}, {"fecha": "2027-01-25", "nombre": "Retest 5RM tren superior + búlgara", "deporte": "gym", "como": "Subir hasta 5 repeticiones limpias", "por_que": "Tus 5RM son de noviembre. El nuevo 5RM fija el 100 % de las cargas de potencia de febrero."}, {"fecha": "2027-01-27", "nombre": "Retest 5RM sentadilla y peso muerto", "deporte": "gym", "como": "Mismo protocolo", "por_que": "Igual que el anterior, para las piernas."}, {"fecha": "2027-01-29", "nombre": "Test 400 + 200 m natación (CSS)", "deporte": "swim", "como": "400 m a tope, 10' muy suave, 200 m a tope", "por_que": "Calcular tu velocidad crítica de nado (CSS = 200 ÷ (t400 − t200)) tras 4 meses sin nadar: fija las zonas de ritmo por 100 m de febrero y el pronóstico del chequeo."}, {"fecha": "2027-01-31", "nombre": "Test 3.000 m en pista", "deporte": "run", "como": "3.000 m a tope", "por_que": "Cierra el bloque 1: recalibra todos tus ritmos de carrera (umbral, 5K, 3.000) y los pronósticos de pista y triatlón."}, {"fecha": "2027-04-10", "nombre": "Test 3.000 m (cierre Pista I)", "deporte": "run", "como": "3.000 m a tope", "por_que": "Medir el bloque de velocidad y afinar los ritmos de 1.500/5.000 para Montería."}, {"fecha": "2027-06-26", "nombre": "Test 400 m + 20' de bici por pulso", "deporte": "swim", "como": "400 m a tope; 20' en bici a pulso fijo midiendo velocidad", "por_que": "Cierre de Base larga I: ver cuánto mejoró el motor aeróbico antes del bloque olímpico."}, {"fecha": "2027-07-24", "nombre": "Test 5K", "deporte": "run", "como": "5K a tope", "por_que": "Cierre de Base larga II: ritmos para Valledupar y el 5150."}, {"fecha": "2027-10-16", "nombre": "Test 3.000 m + 400 m", "deporte": "run", "como": "Ambos a tope", "por_que": "Cierre de Específico sprint I: últimos ajustes de ritmo para Juegos Nacionales."}], "resultados": [], "competencias": [{"nombre": "Travesía del Cacique", "inicio": "2026-08-16", "fin": "2026-08-16", "tipo": "Aguas abiertas", "resultado": "2.º"}, {"nombre": "Corre con un Norte 5K", "inicio": "2026-08-30", "fin": "2026-08-30", "tipo": "5K", "resultado": "2.º"}, {"nombre": "Olímpico 5150 Barranquilla", "inicio": "2026-09-06", "fin": "2026-09-06", "tipo": "Olímpico", "resultado": "3.º", "tiempo": "2:20:43", "parciales": {"Natación": "24:29", "T1": "3:02", "Bici": "1:06:16", "T2": "1:44", "Carrera": "45:14"}}, {"nombre": "Sprint Calima Lake (Copa Colombia)", "inicio": "2026-10-25", "fin": "2026-10-25", "tipo": "Sprint", "resultado": "Subcampeón nacional · clasificado JN 2027", "tiempo": null}, {"nombre": "Chequeo marcas mínimas + sprint (Palmira)", "inicio": "2027-02-26", "fin": "2027-02-28", "tipo": "400 m nado · 3.000 m · Sprint", "prioridad": "B", "nota": "Las mínimas no son relevantes: se toma como competencia B."}, {"nombre": "Pre juegos (Tolú)", "inicio": "2027-03-06", "fin": "2027-03-07", "tipo": "Sprint", "prioridad": "B"}, {"nombre": "Duatlón Medellín 5-20-2,5", "inicio": "2027-05-08", "fin": "2027-05-09", "tipo": "Duatlón", "prioridad": "C"}, {"nombre": "Juegos Regionales Universitarios ASCUN · 1.500 y 5.000 m (Montería)", "inicio": "2027-05-12", "fin": "2027-05-15", "tipo": "Pista", "prioridad": "A"}, {"nombre": "Duatlón Valledupar 5-20-5", "inicio": "2027-08-15", "fin": "2027-08-15", "tipo": "Duatlón", "prioridad": "B"}, {"nombre": "Ironman 5150 Cartagena", "inicio": "2027-09-05", "fin": "2027-09-05", "tipo": "Olímpico", "prioridad": "A"}, {"nombre": "Juegos Nacionales (Tolú)", "inicio": "2027-11-06", "fin": "2027-11-07", "tipo": "Sprint", "prioridad": "A", "fecha_aprox": true}]};
+const $=id=>document.getElementById(id);
+const C=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
+const MON=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=s=>{const d=parse(s);return `${d.getDate()} ${MON[d.getMonth()]}`};
+const days=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const secs=t=>{const p=String(t).split(':').map(Number);return p.length===3?p[0]*3600+p[1]*60+p[2]:p[0]*60+p[1]};
+const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
+const SPC={run:'--run',bike:'--bike',swim:'--swim',tri:'--accent',gym:'--gym'};
+const real=Object.fromEntries(D.real.d.map((d,i)=>[d,D.real.ctl[i]]));
+const plan=Object.fromEntries(D.plan.d.map((d,i)=>[d,D.plan.ctl[i]]));
+const ctlNow=D.real.ctl.at(-1)||0;
+let F=D.factor;
+
+function projAt(i,f){ return D.proj0[i]+f*(D.proj1[i]-D.proj0[i]); }
+function ctlAt(date,f){
+  if(date<=D.today) return real[date]??null;
+  const i=D.proj.d.indexOf(date); return i>=0? projAt(i,f) : null;
+}
+function forecast(p,f){
+  const lo=secs(p.rango[0]), hi=secs(p.rango[1]), mid0=(lo+hi)/2, half=(hi-lo)/2;
+  const c=ctlAt(p.fecha,f); let adj;
+  if(c==null) adj=1+0.05*(1-f); else adj=1+D.K*Math.max(-.1,Math.min(.3,(p.ctl_obj-c)/p.ctl_obj));
+  const mid=(p.test_mid||mid0)*adj;
+  return {lo:mid-half, hi:mid+half, d:Math.round(mid-mid0), c};
+}
+function header(){
+  const next=D.tests.find(t=>t.fecha>=D.today);
+  const nr=D.pronosticos.find(p=>p.fecha>=D.today);
+  siteChrome({nombre:D.nombre,equipo:D.equipo,generated:D.generated,tagline:'Proyección 2027',stats:[
+    ['Forma hoy',`<b data-n="${Math.round(ctlNow)}">0</b>`],
+    ['Cumplimiento 3 sem',D.cumplimiento!=null?`<b data-n="${D.cumplimiento}" data-suf=" %">0</b>`:'—'],
+    ['Próximo test',next?`${days(D.today,next.fecha)} <small>días</small>`:'—'],
+    ['Próxima carrera',nr?`${days(D.today,nr.fecha)} <small>días</small>`:'—']]});
+}
+function cards(){
+  $('fv').textContent=Math.round(F*100)+' %';
+  $('fnote').innerHTML = Math.abs(F-D.factor)<.001 ? `Es tu cumplimiento real de las últimas 3 semanas${D.cumplimiento==null?' (aún sin datos suficientes: se asume 100 %)':''}. Mueve la barra para ver qué pasaría.` : `Simulación: si de aquí en adelante cumples el ${Math.round(F*100)} % de la carga planificada.`;
+  $('fc').innerHTML=D.pronosticos.map(p=>{
+    const r=forecast(p,F), past=p.fecha<D.today, comp=(D.competencias||[]).find(c=>c.nombre.startsWith(p.comp.split(' ')[0])&&c.inicio<=p.fecha&&(c.fin||c.inicio)>=p.fecha)||{};
+    const cls=r.d<-3?'f':r.d>3?'s':'e', txt=r.d===0||cls==='e'?'= plan':`${r.d<0?'−':'+'}${fmt(Math.abs(r.d))}`;
+    const pctF=r.c!=null?Math.min(100,r.c/p.ctl_obj*100):null;
+    return `<div class="race lift" style="--c:var(${SPC[p.deporte]||'--accent'})">
+      <div class="ev">${p.evento}${comp.prioridad?`<span class="prio ${comp.prioridad}">${comp.prioridad}</span>`:''}</div>
+      <div class="when">${fmtD(p.fecha)} · ${past?'ya pasó':'faltan '+days(D.today,p.fecha)+' días'}</div>
+      <div class="tm">${fmt(r.lo)} – ${fmt(r.hi)}<span class="chg ${cls}">${txt}</span></div>
+      <div class="base">Plan de temporada: ${p.rango[0]} – ${p.rango[1]}${p.test_mid?' · recalculado con tu test':''}</div>
+      ${pctF!=null?`<div class="bar"><i data-w="${pctF}"></i></div><div class="mini"><span>Forma proyectada ${Math.round(r.c)}</span><span>objetivo ${p.ctl_obj}</span></div>`:`<div class="mini" style="margin-top:10px"><span>Bloque aún sin detallar: solo cuenta tu cumplimiento</span></div>`}
+      <div class="base" style="margin-top:6px">${p.explica}</div></div>`;
+  }).join('');
+  requestAnimationFrame(()=>document.querySelectorAll('.bar i').forEach(i=>i.style.width=i.dataset.w+'%'));
+}
+function chart(){
+  const tr=[
+    {x:D.plan.d,y:D.plan.ctl,name:'Plan al 100 %',mode:'lines',line:{color:'#b9b9c4',width:2,shape:'spline'},hovertemplate:'%{y:.0f}<extra>plan</extra>'},
+    {x:D.real.d.filter(d=>d>='2026-06-01'),y:D.real.d.map((d,i)=>[d,D.real.ctl[i]]).filter(([d])=>d>='2026-06-01').map(x=>x[1]),name:'Real',mode:'lines',line:{color:C('accent'),width:3.5,shape:'spline'},fill:'tozeroy',fillcolor:'rgba(252,82,0,.08)',hovertemplate:'%{y:.0f}<extra>real</extra>'},
+    {x:[D.today,...D.proj.d],y:[ctlNow,...D.proj.d.map((d,i)=>projAt(i,F))],name:`Proyección (${Math.round(F*100)} %)`,mode:'lines',line:{color:C('accent'),width:2.5,dash:'dot',shape:'spline'},hovertemplate:'%{y:.0f}<extra>proyección</extra>'},
+    {x:D.pronosticos.map(p=>p.fecha),y:D.pronosticos.map(p=>p.ctl_obj),text:D.pronosticos.map(p=>p.evento),name:'Objetivo de competencia',mode:'markers',marker:{symbol:'diamond',size:12,color:C('text'),line:{color:'#fff',width:2}},hovertemplate:'%{text}<br>forma objetivo %{y}<extra></extra>'}];
+  Plotly.react('cF',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:'Inter,Segoe UI,sans-serif',color:C('text'),size:12},
+    margin:{l:40,r:10,t:10,b:40},legend:{orientation:'h',y:-0.18},hovermode:'x unified',
+    xaxis:{type:'date',gridcolor:C('line'),tickformat:'%b %y'},yaxis:{gridcolor:C('line'),zeroline:false,title:{text:'forma'}},
+    shapes:[{type:'line',x0:D.today,x1:D.today,yref:'paper',y0:0,y1:1,line:{color:C('accent'),width:1,dash:'dash'}}],
+    annotations:[{x:D.today,yref:'paper',y:1,text:'hoy',showarrow:false,font:{color:C('accent'),size:11},yanchor:'bottom'}],
+    transition:{duration:500,easing:'cubic-in-out'}},{displayModeBar:false,responsive:true});
+  const pe=D.proj.d.at(-1), pv=D.proj.d.length?projAt(D.proj.d.length-1,F):null, pp=plan[pe];
+  $('nF').innerHTML = pv!=null ? `<b>Ahora:</b> forma ${Math.round(ctlNow)}. Con ${Math.round(F*100)} % de cumplimiento llegarías a <b>${Math.round(pv)}</b> el ${fmtD(pe)} (el plan al 100 % da ${Math.round(pp)}). El plan está detallado hasta el ${fmtD(pe)}; los bloques siguientes se detallan 2 semanas antes y la curva se alargará sola.` : '';
+}
+function tests(){
+  const res=D.resultados||[];
+  const next=D.tests.find(t=>t.fecha>=D.today);
+  $('tl').innerHTML=D.tests.map(t=>{
+    const r=res.find(x=>x.fecha===t.fecha), done=t.fecha<D.today||r;
+    return `<div class="ti ${done?'done':''} ${t===next?'next':''}" style="--c:var(${SPC[t.deporte]||'--accent'})">
+      <div class="d">${fmtD(t.fecha)} ${parse(t.fecha).getFullYear()} · ${done?'hecho':'en '+days(D.today,t.fecha)+' días'}</div>
+      <div class="n">${t.nombre}${r?`<span class="res">${r.tiempo}</span>`:''}</div>
+      <div class="c">${t.como}</div><div class="w">${t.por_que}</div></div>`;
+  }).join('');
+}
+header(); cards(); chart(); tests();
+window.onTheme=()=>chart();
+$('f').value=Math.round(F*100);
+$('f').oninput=e=>{ F=e.target.value/100; cards(); chart(); };
+revealAll('.card');
+$('foot').textContent=`Actualizado ${D.generated.replace('T',' ')} · forma con carga tipo hrTSS (reserva de FC) · 10 % de forma bajo el objetivo ≈ 1 % más lento · carrera: Riegel (1,06) desde el último test`;
+</script>
+</body>
+</html>
